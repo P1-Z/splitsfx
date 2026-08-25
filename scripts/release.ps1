@@ -67,21 +67,30 @@ if (-not $existingTag) {
 }
 git -C $repository push origin $tag
 
-$notes = @"
-Self-contained Windows x64 build. No .NET runtime install required.
+# Built from a single-quoted here-string and handed to gh through a file:
+# Windows PowerShell splits a multi-line argument containing quotes when it
+# encodes native command arguments, which gh then reads as asset filenames.
+$notesTemplate = @'
+Self-contained Windows x64 build. No .NET runtime installation is required.
 
 ## Install
 
-1. Download ``P1Z.SPLITSFX-$tag-win-x64.zip`` below and extract it anywhere.
-2. Run ``P1Z.SPLITSFX.exe``. The build is unsigned, so SmartScreen shows
-   "Windows protected your PC" on first launch: choose **More info** then **Run anyway**.
-3. Optional, for VEGAS Pro 23 drag-and-drop, from PowerShell in the extracted folder:
-   ``powershell -ExecutionPolicy Bypass -File .\Install-VEGAS-Bridge.ps1``, then restart VEGAS.
+1. Download `P1Z.SPLITSFX-{TAG}-win-x64.zip` below and extract it anywhere.
+2. Run `P1Z.SPLITSFX.exe`. The build is unsigned, so Windows SmartScreen shows
+   "Windows protected your PC" on first launch: choose **More info**, then **Run anyway**.
+3. Optional, for VEGAS Pro 23 drag-and-drop support, run this from PowerShell in
+   the extracted folder and restart VEGAS afterwards:
 
-See the README for the full feature and keyboard reference.
-"@
+   `powershell -ExecutionPolicy Bypass -File .\Install-VEGAS-Bridge.ps1`
 
-$arguments = @('release', 'create', $tag, $zip, '--title', "P1Z.SPLITSFX $tag", '--notes', $notes)
+See the [README](https://github.com/P1-Z/splitsfx#readme) for the full feature and
+keyboard reference.
+'@
+
+$notesFile = Join-Path $releaseDirectory 'release-notes.md'
+Set-Content -LiteralPath $notesFile -Value $notesTemplate.Replace('{TAG}', $tag) -Encoding UTF8
+
+$arguments = @('release', 'create', $tag, $zip, '--title', "P1Z.SPLITSFX $tag", '--notes-file', $notesFile)
 if ($Draft) { $arguments += '--draft' }
 gh @arguments
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
