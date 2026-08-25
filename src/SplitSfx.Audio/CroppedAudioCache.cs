@@ -22,6 +22,7 @@ public sealed class CroppedAudioCache
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _generationLocks =
         new(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim _cleanupGate = new(1, 1);
+    private int _cleanupRequested;
     private readonly object _activeGate = new();
     private readonly Dictionary<string, int> _activeFiles = new(StringComparer.OrdinalIgnoreCase);
 
@@ -103,9 +104,10 @@ public sealed class CroppedAudioCache
     public async Task<TempCacheClearResult> ClearAsync(CancellationToken cancellationToken = default)
     {
         await _cleanupGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        TempCacheClearResult result;
         try
         {
-            return await Task.Run(() =>
+            result = await Task.Run(() =>
             {
                 long deleted = 0;
                 var skippedActive = 0;
@@ -133,6 +135,13 @@ public sealed class CroppedAudioCache
         {
             _cleanupGate.Release();
         }
+
+        // A trim requested while this clear held the gate was refused; re-arm it,
+        // otherwise a crop written during the clear escapes the limit entirely.
+        if (Volatile.Read(ref _cleanupRequested) == 1)
+            QueueCleanup();
+
+        return result;
     }
 
     private void GenerateWave(
@@ -258,40 +267,60 @@ public sealed class CroppedAudioCache
         catch { /* Cache cleanup must never affect drag or playback. */ }
     });
 
+    /// <summary>
+    /// Requests a trim, coalescing with any pass already running. A request that
+    /// arrives mid-pass must not be dropped: the running pass took its directory
+    /// snapshot before the newly written crop existed, so it cannot account for
+    /// the very file that pushed the cache over the limit. Recording the request
+    /// makes the running pass repeat instead, which keeps the 20 GB limit honest
+    /// no matter how closely successive drags overlap.
+    /// </summary>
     private async Task TrimToLimitAsync()
     {
+        Volatile.Write(ref _cleanupRequested, 1);
         if (!await _cleanupGate.WaitAsync(0).ConfigureAwait(false))
             return;
         try
         {
-            var files = EnumerateManagedFiles()
-                .OrderBy(file => file.LastAccessTimeUtc)
-                .ThenBy(file => file.LastWriteTimeUtc)
-                .ToList();
-            var usage = files.Sum(file =>
-            {
-                try { return file.Length; }
-                catch (FileNotFoundException) { return 0; }
-            });
-            foreach (var file in files)
-            {
-                if (usage < _maximumBytes)
-                    break;
-                if (IsActiveArtifact(file.FullName))
-                    continue;
-                try
-                {
-                    var length = file.Length;
-                    DeleteManagedFile(file.FullName);
-                    if (!File.Exists(file.FullName))
-                        usage -= length;
-                }
-                catch (FileNotFoundException) { }
-            }
+            while (Interlocked.Exchange(ref _cleanupRequested, 0) == 1)
+                TrimOnce();
         }
         finally
         {
             _cleanupGate.Release();
+        }
+
+        // A request can still land between the final check above and the release
+        // on the line before this one. That one is ours to re-arm.
+        if (Volatile.Read(ref _cleanupRequested) == 1)
+            QueueCleanup();
+    }
+
+    private void TrimOnce()
+    {
+        var files = EnumerateManagedFiles()
+            .OrderBy(file => file.LastAccessTimeUtc)
+            .ThenBy(file => file.LastWriteTimeUtc)
+            .ToList();
+        var usage = files.Sum(file =>
+        {
+            try { return file.Length; }
+            catch (FileNotFoundException) { return 0; }
+        });
+        foreach (var file in files)
+        {
+            if (usage < _maximumBytes)
+                break;
+            if (IsActiveArtifact(file.FullName))
+                continue;
+            try
+            {
+                var length = file.Length;
+                DeleteManagedFile(file.FullName);
+                if (!File.Exists(file.FullName))
+                    usage -= length;
+            }
+            catch (FileNotFoundException) { }
         }
     }
 

@@ -77,6 +77,42 @@ public sealed class CroppedAudioCacheTests : IDisposable
         Assert.True(await cache.GetUsageBytesAsync() < cache.MaximumBytes);
     }
 
+    // Regression: every crop queues a cleanup, and so does releasing its lease, so
+    // successive drags overlap constantly. Cleanup used to refuse a request that
+    // arrived while another pass held the gate, and the running pass had already
+    // snapshotted the directory, so the crop that broke the limit was never
+    // considered by anyone and the cache stayed over budget indefinitely.
+    [Fact]
+    public async Task RapidCrops_HonourTheLimit_EvenWhenCleanupPassesOverlap()
+    {
+        var sourcePath = Path.Combine(_temporaryDirectory, "Library", "source.wav");
+        var cachePath = Path.Combine(_temporaryDirectory, "AppCache", "TemporaryCrops");
+        TestAudio.WriteSineWave(sourcePath, 4);
+        var cache = new CroppedAudioCache(cachePath, maximumBytes: 40_000);
+
+        // Concurrent, because sequential awaits never overlap and a request is
+        // only refused while another pass holds the cleanup gate. Several bursts,
+        // because whether the last request of a burst is the refused one is a
+        // race: one burst caught the original defect about half the time.
+        for (var burst = 0; burst < 3; burst++)
+        {
+            var offset = burst * 0.005;
+            await Task.WhenAll(Enumerable.Range(0, 40).Select(index => Task.Run(async () =>
+            {
+                var start = (index * 0.1) + offset;
+                using var lease = await cache.GetOrCreateAsync(sourcePath, start, start + 0.05);
+                Assert.True(File.Exists(lease.Path));
+            })));
+
+            await WaitUntilAsync(
+                () => cache.GetUsageBytesAsync().GetAwaiter().GetResult() < cache.MaximumBytes,
+                TimeSpan.FromSeconds(10));
+        }
+
+        Assert.True(await cache.GetUsageBytesAsync() < cache.MaximumBytes);
+        Assert.True(File.Exists(sourcePath));
+    }
+
     [Fact]
     public async Task Clear_DeletesOnlyGeneratedWaves_AndSkipsAnActiveDragLease()
     {
