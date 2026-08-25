@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build and test (windows-x64)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      # SplitSfx.VegasBridge is intentionally not built here. It compiles against
+      # ScriptPortal.Vegas.dll from a VEGAS Pro 23 installation, which is proprietary,
+      # not redistributable, and absent on hosted runners. Releases carrying the bridge
+      # are cut from a machine with VEGAS installed via scripts/release.ps1.
+      - name: Restore
+        run: |
+          dotnet restore tests/SplitSfx.Tests/SplitSfx.Tests.csproj
+          dotnet restore src/SplitSfx.App/SplitSfx.App.csproj
+
+      - name: Test
+        run: dotnet test tests/SplitSfx.Tests/SplitSfx.Tests.csproj -c Release --no-restore
+
+      - name: Publish application
+        run: dotnet publish src/SplitSfx.App/SplitSfx.App.csproj -c Release -r win-x64 --self-contained true --no-restore -o publish
+
+      - name: Upload unsigned build
+        uses: actions/upload-artifact@v4
+        with:
+          name: P1Z.SPLITSFX-win-x64
+          path: publish/P1Z.SPLITSFX.exe
+          if-no-files-found: error

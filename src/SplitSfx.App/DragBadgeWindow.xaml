@@ -1,0 +1,14 @@
+<Window x:Class="SplitSfx.App.DragBadgeWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ShowInTaskbar="False" ShowActivated="False" Topmost="True" SizeToContent="WidthAndHeight"
+        IsHitTestVisible="False">
+    <Border Background="#F0F2F5" BorderBrush="#0B0D12" BorderThickness="1" CornerRadius="7" Padding="9,5">
+        <StackPanel Orientation="Horizontal">
+            <TextBlock Text="&#x203A;" Foreground="#5D6472" FontFamily="Cascadia Mono, Consolas"
+                       FontSize="12" Margin="0,0,6,0"/>
+            <TextBlock x:Name="BadgeText" Foreground="#08090C" FontFamily="Cascadia Mono, Consolas" FontSize="11" FontWeight="SemiBold"/>
+        </StackPanel>
+    </Border>
+</Window>

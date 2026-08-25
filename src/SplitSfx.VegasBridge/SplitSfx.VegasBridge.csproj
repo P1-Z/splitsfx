@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <AssemblyName>P1Z.SplitSfx.VegasBridge</AssemblyName>
+    <RootNamespace>SplitSfx.VegasBridge</RootNamespace>
+    <ImplicitUsings>false</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+  </PropertyGroup>
+  <!-- The bridge compiles against VEGAS Pro's own ScriptPortal.Vegas.dll, which is
+       part of a VEGAS installation and is not redistributable. Override the install
+       directory with -p:VegasProDirectory="..." when VEGAS lives somewhere else. -->
+  <PropertyGroup>
+    <VegasProDirectory Condition="'$(VegasProDirectory)' == ''">$(ProgramW6432)\VEGAS\VEGAS Pro 23.0</VegasProDirectory>
+    <VegasProDirectory Condition="'$(ProgramW6432)' == ''">$(ProgramFiles)\VEGAS\VEGAS Pro 23.0</VegasProDirectory>
+    <ScriptPortalVegasAssembly>$(VegasProDirectory)\ScriptPortal.Vegas.dll</ScriptPortalVegasAssembly>
+  </PropertyGroup>
+  <Target Name="EnsureVegasSdkPresent" BeforeTargets="BeforeBuild" Condition="!Exists('$(ScriptPortalVegasAssembly)')">
+    <Error Code="SPLITSFX001" Text="VEGAS Pro 23 was not found, so the optional VEGAS bridge cannot be built. Expected '$(ScriptPortalVegasAssembly)'. The SPLITSFX application itself does not need VEGAS: build src\SplitSfx.App\SplitSfx.App.csproj instead of the full solution. To build the bridge against another VEGAS location, pass -p:VegasProDirectory=&quot;C:\Path\To\VEGAS Pro 23.0&quot;." />
+  </Target>
+  <ItemGroup>
+    <Reference Include="ScriptPortal.Vegas">
+      <HintPath>$(ScriptPortalVegasAssembly)</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="System.Runtime.Serialization" />
+    <Reference Include="System.Windows.Forms" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

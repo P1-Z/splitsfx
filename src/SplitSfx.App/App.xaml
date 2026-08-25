@@ -1,0 +1,953 @@
+<Application x:Class="SplitSfx.App.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:SplitSfx.App"
+             ShutdownMode="OnMainWindowClose">
+    <Application.Resources>
+        <!-- The greys are pulled off neutral: surfaces run cool, anything lit
+             runs warm. That single split is what stops a monochrome UI from
+             reading as flat dither, without putting actual colour on screen. -->
+        <SolidColorBrush x:Key="BackgroundBrush" Color="#08090C"/>
+        <SolidColorBrush x:Key="PanelBrush" Color="#0E1014"/>
+        <SolidColorBrush x:Key="RaisedBrush" Color="#171A20"/>
+        <SolidColorBrush x:Key="BorderBrush" Color="#363B45"/>
+        <SolidColorBrush x:Key="HairlineBrush" Color="#191C23"/>
+        <SolidColorBrush x:Key="MutedBrush" Color="#929AA8"/>
+        <SolidColorBrush x:Key="ForegroundBrush" Color="#F0F2F5"/>
+        <SolidColorBrush x:Key="SelectionBrush" Color="#E9ECF2"/>
+        <SolidColorBrush x:Key="EdgeBrush" Color="#2E333D"/>
+        <!-- Every state change is a veil over the same dark ground, so hover,
+             selection and focus stay animatable without swapping brushes. The
+             warm one lights edges, the cool one is ambient light on surfaces. -->
+        <SolidColorBrush x:Key="VeilBrush" Color="#FFFFFF"/>
+        <SolidColorBrush x:Key="LitBrush" Color="#F0E7DC"/>
+        <SolidColorBrush x:Key="GlowBrush" Color="#A9BEFF"/>
+
+        <LinearGradientBrush x:Key="RaisedGradient" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#242936" Offset="0"/>
+            <GradientStop Color="#191D25" Offset="0.55"/>
+            <GradientStop Color="#101319" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="PanelGradient" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#161A22" Offset="0"/>
+            <GradientStop Color="#0F1218" Offset="0.5"/>
+            <GradientStop Color="#0A0C11" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="SurfaceGradient" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#121620" Offset="0"/>
+            <GradientStop Color="#0B0E13" Offset="0.6"/>
+            <GradientStop Color="#08090D" Offset="1"/>
+        </LinearGradientBrush>
+
+        <!-- A lit top edge, laid over a raised surface. This is the single
+             biggest reason a dark panel reads as lit rather than as a swatch. -->
+        <LinearGradientBrush x:Key="SheenBrush" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#26FFFFFF" Offset="0"/>
+            <GradientStop Color="#0AFFFFFF" Offset="0.35"/>
+            <GradientStop Color="#00FFFFFF" Offset="1"/>
+        </LinearGradientBrush>
+        <!-- Row light falls off away from the selection marker, so a hovered
+             row looks lit from its edge instead of uniformly washed. -->
+        <LinearGradientBrush x:Key="RowVeilBrush" StartPoint="0,0" EndPoint="1,0">
+            <GradientStop Color="#FFFFFFFF" Offset="0"/>
+            <GradientStop Color="#77FFFFFF" Offset="0.45"/>
+            <GradientStop Color="#1FFFFFFF" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="RowSelectionBrush" StartPoint="0,0" EndPoint="1,0">
+            <GradientStop Color="#FFD3DEFF" Offset="0"/>
+            <GradientStop Color="#8CB2C6FF" Offset="0.42"/>
+            <GradientStop Color="#1FFFFFFF" Offset="1"/>
+        </LinearGradientBrush>
+        <!-- Ambient light entering the window from above. -->
+        <RadialGradientBrush x:Key="AmbientGlowBrush" GradientOrigin="0.5,0" Center="0.5,0"
+                             RadiusX="0.9" RadiusY="0.8">
+            <GradientStop Color="#1AA9BEFF" Offset="0"/>
+            <GradientStop Color="#0BA9BEFF" Offset="0.45"/>
+            <GradientStop Color="#00A9BEFF" Offset="1"/>
+        </RadialGradientBrush>
+
+
+        <!-- One radius family. Controls, surfaces and overlays step up in size
+             but never change character, which is what keeps the curves reading
+             as a system rather than as rounding applied per control. -->
+        <CornerRadius x:Key="ControlRadius">9</CornerRadius>
+        <CornerRadius x:Key="RowRadius">8</CornerRadius>
+        <CornerRadius x:Key="SurfaceRadius">13</CornerRadius>
+        <CornerRadius x:Key="OverlayRadius">18</CornerRadius>
+
+        <!-- Shared motion vocabulary. Longer than before, because the previous
+             timings landed before the eye could follow them, which is what made
+             state changes read as a snap instead of a move. -->
+        <Duration x:Key="FastGlide">0:0:0.13</Duration>
+        <Duration x:Key="Glide">0:0:0.22</Duration>
+        <Duration x:Key="Settle">0:0:0.34</Duration>
+        <CubicEase x:Key="EaseOut" EasingMode="EaseOut"/>
+        <QuarticEase x:Key="EaseSoft" EasingMode="EaseOut"/>
+
+        <Style TargetType="Window">
+            <Setter Property="Background" Value="{StaticResource BackgroundBrush}"/>
+            <Setter Property="Foreground" Value="{StaticResource ForegroundBrush}"/>
+            <Setter Property="FontFamily" Value="Cascadia Mono, Consolas"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="TextOptions.TextFormattingMode" Value="Display"/>
+            <Setter Property="TextOptions.TextRenderingMode" Value="ClearType"/>
+        </Style>
+
+        <Style TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource ForegroundBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
+        <!-- Section labels are one style rather than one-off sizes and greys,
+             so every panel announces itself the same way. -->
+        <Style x:Key="SectionLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style x:Key="ColumnLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="Foreground" Value="#7C8492"/>
+            <Setter Property="FontSize" Value="10"/>
+        </Style>
+        <!-- The mark that prefixes a section label. Kept as a style so the
+             glyph can change in one place. -->
+        <Style x:Key="SectionMarkStyle" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="Text" Value="&#x258D;"/>
+            <Setter Property="Foreground" Value="#4A5566"/>
+        </Style>
+
+        <Style TargetType="Button">
+            <Setter Property="Background" Value="{StaticResource RaisedGradient}"/>
+            <Setter Property="Foreground" Value="{StaticResource ForegroundBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="12,7"/>
+            <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="FontFamily" Value="Cascadia Mono, Consolas"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid SnapsToDevicePixels="True">
+                            <Border x:Name="Body" Background="{TemplateBinding Background}" CornerRadius="{StaticResource ControlRadius}"/>
+                            <Border x:Name="Sheen" Background="{StaticResource SheenBrush}" CornerRadius="{StaticResource ControlRadius}"/>
+                            <Border x:Name="Veil" Background="{StaticResource VeilBrush}" CornerRadius="{StaticResource ControlRadius}" Opacity="0"/>
+                            <Border x:Name="Edge" BorderBrush="{StaticResource EdgeBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="{StaticResource ControlRadius}"/>
+                            <Border x:Name="EdgeLit" BorderBrush="{StaticResource LitBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="{StaticResource ControlRadius}" Opacity="0"/>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Margin="{TemplateBinding Padding}"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Veil" Storyboard.TargetProperty="Opacity"
+                                                             To="0.07" Duration="{StaticResource FastGlide}"
+                                                             EasingFunction="{StaticResource EaseSoft}"/>
+                                            <DoubleAnimation Storyboard.TargetName="EdgeLit" Storyboard.TargetProperty="Opacity"
+                                                             To="0.5" Duration="{StaticResource FastGlide}"
+                                                             EasingFunction="{StaticResource EaseSoft}"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Veil" Storyboard.TargetProperty="Opacity"
+                                                             To="0" Duration="{StaticResource Settle}"
+                                                             EasingFunction="{StaticResource EaseSoft}"/>
+                                            <DoubleAnimation Storyboard.TargetName="EdgeLit" Storyboard.TargetProperty="Opacity"
+                                                             To="0" Duration="{StaticResource Settle}"
+                                                             EasingFunction="{StaticResource EaseSoft}"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="EdgeLit" Property="Opacity" Value="0.9"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Veil" Property="Opacity" Value="0.9"/>
+                                <Setter Property="Foreground" Value="#08090C"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.32"/>
+                                <Setter Property="Cursor" Value="Arrow"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="TitleBarButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Width" Value="44"/>
+            <Setter Property="Height" Value="30"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Margin" Value="2,0,0,0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="Normal"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid SnapsToDevicePixels="True">
+                            <Border x:Name="Veil" Background="{StaticResource VeilBrush}"
+                                    CornerRadius="{StaticResource RowRadius}" Opacity="0"/>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Veil" Storyboard.TargetProperty="Opacity"
+                                                             To="0.1" Duration="{StaticResource FastGlide}"
+                                                             EasingFunction="{StaticResource EaseSoft}"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Veil" Storyboard.TargetProperty="Opacity"
+                                                             To="0" Duration="{StaticResource Settle}"
+                                                             EasingFunction="{StaticResource EaseSoft}"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Veil" Property="Opacity" Value="0.22"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="CloseTitleBarButtonStyle" TargetType="Button" BasedOn="{StaticResource TitleBarButtonStyle}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid SnapsToDevicePixels="True">
+                            <Border x:Name="Veil" Background="#DC4340" CornerRadius="{StaticResource RowRadius}" Opacity="0"/>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Veil" Storyboard.TargetProperty="Opacity"
+                                                             To="0.85" Duration="{StaticResource FastGlide}"
+                                                             EasingFunction="{StaticResource EaseSoft}"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Veil" Storyboard.TargetProperty="Opacity"
+                                                             To="0" Duration="{StaticResource Settle}"
+                                                             EasingFunction="{StaticResource EaseSoft}"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="TextBox">
+            <Setter Property="Background" Value="{StaticResource SurfaceGradient}"/>
+            <Setter Property="Foreground" Value="{StaticResource ForegroundBrush}"/>
+            <Setter Property="CaretBrush" Value="#F0F2F5"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="10,7"/>
+            <Setter Property="MinHeight" Value="34"/>
+            <Setter Property="FontFamily" Value="Cascadia Mono, Consolas"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="SelectionBrush" Value="#5C6577"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Grid SnapsToDevicePixels="True">
+                            <Border Background="{TemplateBinding Background}" CornerRadius="{StaticResource ControlRadius}"/>
+                            <!-- Focus reads as the field warming up rather than
+                                 as a hard ring switching on. -->
+                            <Border x:Name="FocusGlow" Background="{StaticResource GlowBrush}"
+                                    CornerRadius="{StaticResource ControlRadius}" Opacity="0"/>
+                            <Border x:Name="Edge" BorderBrush="{StaticResource EdgeBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="{StaticResource ControlRadius}"/>
+                            <Border x:Name="EdgeLit" BorderBrush="{StaticResource LitBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="{StaticResource ControlRadius}" Opacity="0"/>
+                            <ScrollViewer x:Name="PART_ContentHost"
+                                          Padding="{TemplateBinding Padding}"
+                                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="EdgeLit" Storyboard.TargetProperty="Opacity"
+                                                             To="0.32" Duration="{StaticResource FastGlide}"
+                                                             EasingFunction="{StaticResource EaseSoft}"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="EdgeLit" Storyboard.TargetProperty="Opacity"
+                                                             To="0" Duration="{StaticResource Settle}"
+                                                             EasingFunction="{StaticResource EaseSoft}"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="EdgeLit" Storyboard.TargetProperty="Opacity"
+                                                             To="1" Duration="{StaticResource FastGlide}"
+                                                             EasingFunction="{StaticResource EaseSoft}"/>
+                                            <DoubleAnimation Storyboard.TargetName="FocusGlow" Storyboard.TargetProperty="Opacity"
+                                                             To="0.09" Duration="{StaticResource Glide}"
+                                                             EasingFunction="{StaticResource EaseSoft}"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="EdgeLit" Storyboard.TargetProperty="Opacity"
+                                                             To="0" Duration="{StaticResource Settle}"
+                                                             EasingFunction="{StaticResource EaseSoft}"/>
+                                            <DoubleAnimation Storyboard.TargetName="FocusGlow" Storyboard.TargetProperty="Opacity"
+                                                             To="0" Duration="{StaticResource Settle}"
+                                                             EasingFunction="{StaticResource EaseSoft}"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.38"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="ListBox">
+            <Setter Property="Background" Value="{StaticResource BackgroundBrush}"/>
+            <Setter Property="Foreground" Value="{StaticResource ForegroundBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="ScrollViewer.CanContentScroll" Value="True"/>
+            <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True"/>
+            <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling"/>
+            <!-- Pixel scrolling keeps virtualization while removing the
+                 row-at-a-time stepping of item-based scrolling. -->
+            <Setter Property="VirtualizingPanel.ScrollUnit" Value="Pixel"/>
+            <Setter Property="local:SmoothScroll.Enabled" Value="True"/>
+        </Style>
+
+        <Style TargetType="ListBoxItem">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{StaticResource ForegroundBrush}"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Grid SnapsToDevicePixels="True">
+                            <!-- Rows read as inset cards. The veils are inset
+                                 from the row box so the curve is visible on all
+                                 four corners instead of only the outer edge. -->
+                            <Border x:Name="HoverVeil" Background="{StaticResource RowVeilBrush}" Opacity="0"
+                                    CornerRadius="{StaticResource RowRadius}" Margin="6,1"/>
+                            <Border x:Name="SelectionVeil" Background="{StaticResource RowSelectionBrush}" Opacity="0"
+                                    CornerRadius="{StaticResource RowRadius}" Margin="6,1"/>
+                            <Border x:Name="Hairline" BorderBrush="{StaticResource HairlineBrush}" BorderThickness="0,0,0,1" Margin="10,0"/>
+                            <!-- The marker grows from the middle instead of
+                                 appearing, which is what makes keyboard
+                                 navigation read as movement down the list. -->
+                            <Border x:Name="Marker" Width="3" HorizontalAlignment="Left" Margin="6,7"
+                                    CornerRadius="1.5" Background="{StaticResource SelectionBrush}" Opacity="0"
+                                    RenderTransformOrigin="0.5,0.5">
+                                <Border.RenderTransform>
+                                    <ScaleTransform x:Name="MarkerScale" ScaleY="0.25"/>
+                                </Border.RenderTransform>
+                            </Border>
+                            <ContentPresenter/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="HoverVeil" Storyboard.TargetProperty="Opacity"
+                                                             To="0.09" Duration="{StaticResource FastGlide}"
+                                                             EasingFunction="{StaticResource EaseSoft}"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="HoverVeil" Storyboard.TargetProperty="Opacity"
+                                                             To="0" Duration="{StaticResource Settle}"
+                                                             EasingFunction="{StaticResource EaseSoft}"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Hairline" Property="Opacity" Value="0"/>
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="SelectionVeil" Storyboard.TargetProperty="Opacity"
+                                                             To="0.17" Duration="{StaticResource Glide}"
+                                                             EasingFunction="{StaticResource EaseSoft}"/>
+                                            <DoubleAnimation Storyboard.TargetName="Marker" Storyboard.TargetProperty="Opacity"
+                                                             To="1" Duration="{StaticResource FastGlide}"/>
+                                            <DoubleAnimation Storyboard.TargetName="MarkerScale" Storyboard.TargetProperty="ScaleY"
+                                                             To="1" Duration="{StaticResource Glide}"
+                                                             EasingFunction="{StaticResource EaseSoft}"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="SelectionVeil" Storyboard.TargetProperty="Opacity"
+                                                             To="0" Duration="{StaticResource Settle}"
+                                                             EasingFunction="{StaticResource EaseSoft}"/>
+                                            <DoubleAnimation Storyboard.TargetName="Marker" Storyboard.TargetProperty="Opacity"
+                                                             To="0" Duration="{StaticResource FastGlide}"/>
+                                            <DoubleAnimation Storyboard.TargetName="MarkerScale" Storyboard.TargetProperty="ScaleY"
+                                                             To="0.25" Duration="{StaticResource Glide}"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="TreeView">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{StaticResource ForegroundBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="ScrollViewer.CanContentScroll" Value="True"/>
+            <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True"/>
+            <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling"/>
+            <Setter Property="VirtualizingPanel.ScrollUnit" Value="Pixel"/>
+            <Setter Property="local:SmoothScroll.Enabled" Value="True"/>
+        </Style>
+
+        <Style x:Key="TreeExpanderStyle" TargetType="ToggleButton">
+            <Setter Property="Width" Value="20"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Foreground" Value="#6E7684"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border Background="Transparent">
+                            <!-- One glyph that rotates, rather than two glyphs
+                                 that swap. -->
+                            <Path x:Name="Glyph" Data="M 0.6,0 L 4.6,4 A 0.7,0.7 0 0 1 4.6,5 L 0.6,9 A 0.7,0.7 0 0 1 0,8.4 L 0,0.6 A 0.7,0.7 0 0 1 0.6,0 Z"
+                                  Fill="{TemplateBinding Foreground}"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center"
+                                  RenderTransformOrigin="0.35,0.5">
+                                <Path.RenderTransform>
+                                    <RotateTransform x:Name="GlyphRotation" Angle="0"/>
+                                </Path.RenderTransform>
+                            </Path>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="GlyphRotation" Storyboard.TargetProperty="Angle"
+                                                             To="90" Duration="{StaticResource Glide}"
+                                                             EasingFunction="{StaticResource EaseSoft}"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="GlyphRotation" Storyboard.TargetProperty="Angle"
+                                                             To="0" Duration="{StaticResource Glide}"
+                                                             EasingFunction="{StaticResource EaseSoft}"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Glyph" Property="Fill" Value="{StaticResource LitBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="TreeViewItem">
+            <Setter Property="Foreground" Value="{StaticResource ForegroundBrush}"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TreeViewItem">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <ToggleButton x:Name="Expander" Grid.Column="0"
+                                          Style="{StaticResource TreeExpanderStyle}"
+                                          IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}}"/>
+                            <Grid Grid.Column="1" SnapsToDevicePixels="True">
+                                <Border x:Name="HoverVeil" Background="{StaticResource RowVeilBrush}" Opacity="0"
+                                        CornerRadius="{StaticResource RowRadius}" Margin="0,1,6,1"/>
+                                <Border x:Name="SelectionVeil" Background="{StaticResource RowSelectionBrush}" Opacity="0"
+                                        CornerRadius="{StaticResource RowRadius}" Margin="0,1,6,1"/>
+                                <Border x:Name="Marker" Width="2" HorizontalAlignment="Left" Margin="0,6"
+                                        CornerRadius="1" Background="{StaticResource SelectionBrush}" Opacity="0"
+                                        RenderTransformOrigin="0.5,0.5">
+                                    <Border.RenderTransform>
+                                        <ScaleTransform x:Name="MarkerScale" ScaleY="0.25"/>
+                                    </Border.RenderTransform>
+                                </Border>
+                                <Border Padding="7,0,5,0">
+                                    <ContentPresenter x:Name="PART_Header" ContentSource="Header"/>
+                                </Border>
+                            </Grid>
+                            <ItemsPresenter x:Name="ItemsHost" Grid.Row="1" Grid.Column="1"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="HasItems" Value="False">
+                                <Setter TargetName="Expander" Property="Visibility" Value="Hidden"/>
+                            </Trigger>
+                            <Trigger Property="IsExpanded" Value="False">
+                                <Setter TargetName="ItemsHost" Property="Visibility" Value="Collapsed"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="HoverVeil" Storyboard.TargetProperty="Opacity"
+                                                             To="0.09" Duration="{StaticResource FastGlide}"
+                                                             EasingFunction="{StaticResource EaseSoft}"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="HoverVeil" Storyboard.TargetProperty="Opacity"
+                                                             To="0" Duration="{StaticResource Settle}"
+                                                             EasingFunction="{StaticResource EaseSoft}"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="SelectionVeil" Storyboard.TargetProperty="Opacity"
+                                                             To="0.17" Duration="{StaticResource Glide}"
+                                                             EasingFunction="{StaticResource EaseSoft}"/>
+                                            <DoubleAnimation Storyboard.TargetName="Marker" Storyboard.TargetProperty="Opacity"
+                                                             To="1" Duration="{StaticResource FastGlide}"/>
+                                            <DoubleAnimation Storyboard.TargetName="MarkerScale" Storyboard.TargetProperty="ScaleY"
+                                                             To="1" Duration="{StaticResource Glide}"
+                                                             EasingFunction="{StaticResource EaseSoft}"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="SelectionVeil" Storyboard.TargetProperty="Opacity"
+                                                             To="0" Duration="{StaticResource Settle}"
+                                                             EasingFunction="{StaticResource EaseSoft}"/>
+                                            <DoubleAnimation Storyboard.TargetName="Marker" Storyboard.TargetProperty="Opacity"
+                                                             To="0" Duration="{StaticResource FastGlide}"/>
+                                            <DoubleAnimation Storyboard.TargetName="MarkerScale" Storyboard.TargetProperty="ScaleY"
+                                                             To="0.25" Duration="{StaticResource Glide}"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <ControlTemplate x:Key="ScrollPageButtonTemplate" TargetType="RepeatButton">
+            <Border Background="Transparent"/>
+        </ControlTemplate>
+        <Style x:Key="ScrollPageButtonStyle" TargetType="RepeatButton">
+            <Setter Property="Template" Value="{StaticResource ScrollPageButtonTemplate}"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="IsTabStop" Value="False"/>
+        </Style>
+
+        <!-- A thin resting bar that thickens and brightens under the pointer,
+             so the scrollbar stays out of the way until it is wanted. -->
+        <Style x:Key="VerticalScrollThumbStyle" TargetType="Thumb">
+            <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Border Background="Transparent" Padding="3,1">
+                            <Border x:Name="Bar" Width="5" HorizontalAlignment="Center" CornerRadius="2.5"
+                                    Background="{StaticResource VeilBrush}" Opacity="0.2"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Bar" Storyboard.TargetProperty="Width"
+                                                             To="9" Duration="{StaticResource Glide}"
+                                                             EasingFunction="{StaticResource EaseSoft}"/>
+                                            <DoubleAnimation Storyboard.TargetName="Bar" Storyboard.TargetProperty="Opacity"
+                                                             To="0.42" Duration="{StaticResource Glide}"
+                                                             EasingFunction="{StaticResource EaseSoft}"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Bar" Storyboard.TargetProperty="Width"
+                                                             To="5" Duration="{StaticResource Settle}"
+                                                             EasingFunction="{StaticResource EaseSoft}"/>
+                                            <DoubleAnimation Storyboard.TargetName="Bar" Storyboard.TargetProperty="Opacity"
+                                                             To="0.2" Duration="{StaticResource Settle}"
+                                                             EasingFunction="{StaticResource EaseSoft}"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsDragging" Value="True">
+                                <Setter TargetName="Bar" Property="Opacity" Value="0.72"/>
+                                <Setter TargetName="Bar" Property="Width" Value="9"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="HorizontalScrollThumbStyle" TargetType="Thumb">
+            <Setter Property="MinWidth" Value="32"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Border Background="Transparent" Padding="1,3">
+                            <Border x:Name="Bar" Height="5" VerticalAlignment="Center" CornerRadius="2.5"
+                                    Background="{StaticResource VeilBrush}" Opacity="0.2"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Bar" Storyboard.TargetProperty="Height"
+                                                             To="9" Duration="{StaticResource Glide}"
+                                                             EasingFunction="{StaticResource EaseSoft}"/>
+                                            <DoubleAnimation Storyboard.TargetName="Bar" Storyboard.TargetProperty="Opacity"
+                                                             To="0.42" Duration="{StaticResource Glide}"
+                                                             EasingFunction="{StaticResource EaseSoft}"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Bar" Storyboard.TargetProperty="Height"
+                                                             To="5" Duration="{StaticResource Settle}"
+                                                             EasingFunction="{StaticResource EaseSoft}"/>
+                                            <DoubleAnimation Storyboard.TargetName="Bar" Storyboard.TargetProperty="Opacity"
+                                                             To="0.2" Duration="{StaticResource Settle}"
+                                                             EasingFunction="{StaticResource EaseSoft}"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsDragging" Value="True">
+                                <Setter TargetName="Bar" Property="Opacity" Value="0.72"/>
+                                <Setter TargetName="Bar" Property="Height" Value="9"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <ControlTemplate x:Key="VerticalScrollBarTemplate" TargetType="ScrollBar">
+            <Grid x:Name="Root" Width="13" Background="Transparent">
+                <Border x:Name="TrackVeil" Background="{StaticResource VeilBrush}" Opacity="0"
+                        CornerRadius="6" Margin="2,0"/>
+                <!-- Without these the track has no idea how much content there
+                     is, so the thumb degrades to a fixed stub that neither
+                     sizes nor moves with the view. -->
+                <Track x:Name="PART_Track" IsDirectionReversed="True"
+                       Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}"
+                       Value="{TemplateBinding Value}" ViewportSize="{TemplateBinding ViewportSize}">
+                    <Track.DecreaseRepeatButton>
+                        <RepeatButton Style="{StaticResource ScrollPageButtonStyle}" Command="{x:Static ScrollBar.PageUpCommand}"/>
+                    </Track.DecreaseRepeatButton>
+                    <Track.Thumb>
+                        <Thumb Style="{StaticResource VerticalScrollThumbStyle}"/>
+                    </Track.Thumb>
+                    <Track.IncreaseRepeatButton>
+                        <RepeatButton Style="{StaticResource ScrollPageButtonStyle}" Command="{x:Static ScrollBar.PageDownCommand}"/>
+                    </Track.IncreaseRepeatButton>
+                </Track>
+            </Grid>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Trigger.EnterActions>
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="TrackVeil" Storyboard.TargetProperty="Opacity"
+                                                 To="0.045" Duration="{StaticResource Glide}"
+                                                 EasingFunction="{StaticResource EaseSoft}"/>
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </Trigger.EnterActions>
+                    <Trigger.ExitActions>
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="TrackVeil" Storyboard.TargetProperty="Opacity"
+                                                 To="0" Duration="{StaticResource Settle}"
+                                                 EasingFunction="{StaticResource EaseSoft}"/>
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </Trigger.ExitActions>
+                </Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
+
+        <ControlTemplate x:Key="HorizontalScrollBarTemplate" TargetType="ScrollBar">
+            <Grid x:Name="Root" Height="13" Background="Transparent">
+                <Border x:Name="TrackVeil" Background="{StaticResource VeilBrush}" Opacity="0"
+                        CornerRadius="6" Margin="0,2"/>
+                <Track x:Name="PART_Track"
+                       Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}"
+                       Value="{TemplateBinding Value}" ViewportSize="{TemplateBinding ViewportSize}">
+                    <Track.DecreaseRepeatButton>
+                        <RepeatButton Style="{StaticResource ScrollPageButtonStyle}" Command="{x:Static ScrollBar.PageLeftCommand}"/>
+                    </Track.DecreaseRepeatButton>
+                    <Track.Thumb>
+                        <Thumb Style="{StaticResource HorizontalScrollThumbStyle}"/>
+                    </Track.Thumb>
+                    <Track.IncreaseRepeatButton>
+                        <RepeatButton Style="{StaticResource ScrollPageButtonStyle}" Command="{x:Static ScrollBar.PageRightCommand}"/>
+                    </Track.IncreaseRepeatButton>
+                </Track>
+            </Grid>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Trigger.EnterActions>
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="TrackVeil" Storyboard.TargetProperty="Opacity"
+                                                 To="0.045" Duration="{StaticResource Glide}"
+                                                 EasingFunction="{StaticResource EaseSoft}"/>
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </Trigger.EnterActions>
+                    <Trigger.ExitActions>
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="TrackVeil" Storyboard.TargetProperty="Opacity"
+                                                 To="0" Duration="{StaticResource Settle}"
+                                                 EasingFunction="{StaticResource EaseSoft}"/>
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </Trigger.ExitActions>
+                </Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
+
+        <!-- Only the cross-axis may be fixed. Pinning both axes collapses the
+             bar to a square that floats in the middle of the viewport, which is
+             what made the thumb look like a stray dot. -->
+        <Style TargetType="ScrollBar">
+            <Setter Property="Width" Value="13"/>
+            <Setter Property="Height" Value="Auto"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Template" Value="{StaticResource VerticalScrollBarTemplate}"/>
+            <Style.Triggers>
+                <Trigger Property="Orientation" Value="Horizontal">
+                    <Setter Property="Width" Value="Auto"/>
+                    <Setter Property="Height" Value="13"/>
+                    <Setter Property="Template" Value="{StaticResource HorizontalScrollBarTemplate}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style TargetType="ProgressBar">
+            <Setter Property="Height" Value="6"/>
+            <Setter Property="Background" Value="#171A21"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Foreground">
+                <Setter.Value>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                        <GradientStop Color="#C6CEDC" Offset="0"/>
+                        <GradientStop Color="#F2F5FA" Offset="1"/>
+                    </LinearGradientBrush>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ProgressBar">
+                        <Grid x:Name="PART_Track" ClipToBounds="True">
+                            <Border Background="{TemplateBinding Background}" CornerRadius="3"/>
+                            <Border x:Name="PART_Indicator" Background="{TemplateBinding Foreground}"
+                                    HorizontalAlignment="Left" CornerRadius="3"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsIndeterminate" Value="True">
+                                <Setter TargetName="PART_Indicator" Property="HorizontalAlignment" Value="Stretch"/>
+                                <Setter TargetName="PART_Indicator" Property="Background" Value="#59616F"/>
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard Name="Pulse">
+                                        <Storyboard RepeatBehavior="Forever" AutoReverse="True">
+                                            <DoubleAnimation Storyboard.TargetName="PART_Indicator" Storyboard.TargetProperty="Opacity"
+                                                             From="0.3" To="0.85" Duration="0:0:1.1"
+                                                             EasingFunction="{StaticResource EaseSoft}"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <StopStoryboard BeginStoryboardName="Pulse"/>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="GridSplitter">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="ShowsPreview" Value="False"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="GridSplitter">
+                        <Grid Background="Transparent">
+                            <Border x:Name="Line" Background="#22262F" Width="1" HorizontalAlignment="Center"/>
+                            <Border x:Name="LineLit" Background="{StaticResource LitBrush}" Opacity="0"
+                                    Width="1" HorizontalAlignment="Center"/>
+                            <!-- A short grip so the divider announces that it
+                                 can be dragged, instead of relying on the
+                                 cursor change alone. -->
+                            <Border x:Name="Grip" Width="3" Height="26" CornerRadius="1.5"
+                                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                                    Background="{StaticResource VeilBrush}" Opacity="0.13"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="ResizeDirection" Value="Rows">
+                                <Setter TargetName="Line" Property="Width" Value="Auto"/>
+                                <Setter TargetName="Line" Property="Height" Value="1"/>
+                                <Setter TargetName="Line" Property="HorizontalAlignment" Value="Stretch"/>
+                                <Setter TargetName="Line" Property="VerticalAlignment" Value="Center"/>
+                                <Setter TargetName="LineLit" Property="Width" Value="Auto"/>
+                                <Setter TargetName="LineLit" Property="Height" Value="1"/>
+                                <Setter TargetName="LineLit" Property="HorizontalAlignment" Value="Stretch"/>
+                                <Setter TargetName="LineLit" Property="VerticalAlignment" Value="Center"/>
+                                <Setter TargetName="Grip" Property="Width" Value="26"/>
+                                <Setter TargetName="Grip" Property="Height" Value="3"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="LineLit" Storyboard.TargetProperty="Opacity"
+                                                             To="0.45" Duration="{StaticResource Glide}"
+                                                             EasingFunction="{StaticResource EaseSoft}"/>
+                                            <DoubleAnimation Storyboard.TargetName="Grip" Storyboard.TargetProperty="Opacity"
+                                                             To="0.5" Duration="{StaticResource Glide}"
+                                                             EasingFunction="{StaticResource EaseSoft}"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="LineLit" Storyboard.TargetProperty="Opacity"
+                                                             To="0" Duration="{StaticResource Settle}"
+                                                             EasingFunction="{StaticResource EaseSoft}"/>
+                                            <DoubleAnimation Storyboard.TargetName="Grip" Storyboard.TargetProperty="Opacity"
+                                                             To="0.13" Duration="{StaticResource Settle}"
+                                                             EasingFunction="{StaticResource EaseSoft}"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsDragging" Value="True">
+                                <Setter TargetName="LineLit" Property="Opacity" Value="0.85"/>
+                                <Setter TargetName="Grip" Property="Opacity" Value="0.75"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="ToolTip">
+            <Setter Property="Foreground" Value="#E7EAF0"/>
+            <Setter Property="FontFamily" Value="Cascadia Mono, Consolas"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="HasDropShadow" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToolTip">
+                        <Grid Margin="0,3">
+                            <Border Background="#141821" BorderBrush="#3A414E" BorderThickness="1"
+                                    CornerRadius="{StaticResource ControlRadius}"/>
+                            <ContentPresenter Margin="10,6"/>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Application.Resources>
+</Application>
