@@ -38,6 +38,7 @@ public sealed record AudioFileRecord(
     string? LastError,
     bool RootAvailable = true)
 {
+    public string DirectoryLabel => System.IO.Path.GetFileName(Directory) is { Length: > 0 } name ? name : Directory;
     public string DurationText => TimeFormatting.Format(DurationSeconds);
     // A disconnected drive makes its files temporarily unreachable without
     // touching their indexed record, so both conditions decide availability.

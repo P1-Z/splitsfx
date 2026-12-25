@@ -16,17 +16,20 @@
     </shell:WindowChrome.WindowChrome>
 
     <Window.Resources>
-        <!-- The soft rule that brackets an empty state, so "nothing here" still
-             looks composed rather than like a label floating in a void. -->
         <Style x:Key="EmptyStateStyle" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-            <Setter Property="Foreground" Value="#5D6472"/>
+            <Setter Property="Foreground" Value="{x:Static local:Palette.Text}"/>
             <Setter Property="HorizontalAlignment" Value="Center"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="IsHitTestVisible" Value="False"/>
         </Style>
+        <Style x:Key="StripStyle" TargetType="Border">
+            <Setter Property="Background" Value="{x:Static local:Palette.Panel}"/>
+            <Setter Property="BorderBrush" Value="{x:Static local:Palette.Rule}"/>
+        </Style>
     </Window.Resources>
 
-    <Border x:Name="WindowFrame" BorderBrush="#2B303A" BorderThickness="1" Background="#08090C">
+    <Border x:Name="WindowFrame" BorderBrush="{x:Static local:Palette.Rule}" BorderThickness="1"
+            Background="{x:Static local:Palette.Canvas}">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="38"/>
@@ -35,44 +38,37 @@
                 <RowDefinition Height="30"/>
             </Grid.RowDefinitions>
 
-            <!-- Dark native-compatible window chrome. -->
-            <Grid Grid.Row="0" Background="{StaticResource PanelGradient}">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" MinWidth="100"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <Border Grid.ColumnSpan="2" Background="{StaticResource SheenBrush}" IsHitTestVisible="False"/>
-                <Grid Margin="12,0,8,0">
+            <Border Grid.Row="0" Background="{x:Static local:Palette.Canvas}"
+                    BorderBrush="{x:Static local:Palette.Rule}" BorderThickness="0,0,0,1">
+                <Grid ClipToBounds="True">
                     <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" MinWidth="100"/>
                         <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="11"/>
-                        <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
-                    <!-- The same split-waveform mark the application icon uses,
-                         drawn rather than scaled so it stays crisp at any DPI. -->
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border Width="2" Height="6" CornerRadius="1" Background="#8A93A3" Margin="0,0,2,0"/>
-                        <Border Width="2" Height="10" CornerRadius="1" Background="#C3CAD8" Margin="0,0,2,0"/>
-                        <Border Width="2" Height="15" CornerRadius="1" Background="#F2F5FA"/>
-                        <Border Width="2" Height="10" CornerRadius="1" Background="#C3CAD8" Margin="2,0,0,0"/>
-                        <Border Width="2" Height="6" CornerRadius="1" Background="#8A93A3" Margin="2,0,0,0"/>
-                    </StackPanel>
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="P1Z.SPLITSFX" FontWeight="Bold" FontSize="12"/>
-                        <TextBlock Text="&#x2022;" Foreground="#454C5A" FontSize="12" Margin="8,0"/>
-                        <TextBlock Text="LOCAL SFX BROWSER" Foreground="#7C8492" FontSize="11"
-                                   TextTrimming="CharacterEllipsis"/>
-                    </StackPanel>
+                    <Border Background="{x:Static local:Palette.Canvas}" Margin="8,5" Padding="6,0"
+                            HorizontalAlignment="Left">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Border Width="2" Height="5" Background="{x:Static local:Palette.Accent}" Margin="0,0,2,0"/>
+                            <Border Width="2" Height="10" Background="{x:Static local:Palette.Accent}" Margin="0,0,2,0"/>
+                            <Border Width="2" Height="15" Background="{x:Static local:Palette.Accent}"/>
+                            <Border Width="2" Height="10" Background="{x:Static local:Palette.Accent}" Margin="2,0,0,0"/>
+                            <Border Width="2" Height="5" Background="{x:Static local:Palette.Accent}" Margin="2,0,0,0"/>
+                            <TextBlock Text="P1Z.SPLITSFX" FontWeight="Bold" FontSize="12" Margin="10,0,0,0"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Column="1" Background="{x:Static local:Palette.Canvas}" Margin="0,5,8,5" Padding="4,0"
+                            shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Style="{StaticResource TitleBarButtonStyle}" Content="&#x2212;" ToolTip="Minimize" Click="Minimize_Click"/>
+                            <Button x:Name="MaximizeButton" Style="{StaticResource TitleBarButtonStyle}" Content="&#x25A1;" ToolTip="Maximize" Click="Maximize_Click"/>
+                            <Button Style="{StaticResource TitleBarButtonStyle}" Content="&#x2715;" ToolTip="Close" Click="Close_Click"/>
+                        </StackPanel>
+                    </Border>
                 </Grid>
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,0,4,0"
-                            VerticalAlignment="Center" shell:WindowChrome.IsHitTestVisibleInChrome="True">
-                    <Button Style="{StaticResource TitleBarButtonStyle}" Content="&#x2212;" ToolTip="Minimize" Click="Minimize_Click"/>
-                    <Button x:Name="MaximizeButton" Style="{StaticResource TitleBarButtonStyle}" Content="&#x25A1;" ToolTip="Maximize" Click="Maximize_Click"/>
-                    <Button Style="{StaticResource CloseTitleBarButtonStyle}" Content="&#x2715;" ToolTip="Close" Click="Close_Click"/>
-                </StackPanel>
-            </Grid>
+            </Border>
 
-            <Border Grid.Row="1" Background="{StaticResource PanelGradient}" BorderBrush="#1E222A" BorderThickness="0,0,0,1"
+            <Border Grid.Row="1" Background="{x:Static local:Palette.Canvas}"
+                    BorderBrush="{x:Static local:Palette.Rule}" BorderThickness="0,0,0,1"
                     IsEnabled="{Binding IsMainInteractive}">
                 <Grid Margin="10,9">
                     <Grid.ColumnDefinitions>
@@ -99,8 +95,9 @@
                                     </Style.Triggers>
                                 </Style>
                             </Grid.Style>
-                            <TextBlock Text="&#x203A;" Foreground="#4F5766" FontSize="15" Margin="0,0,7,0"/>
-                            <TextBlock Grid.Column="1" Text="SEARCH FILES + EMBEDDED METADATA" Foreground="#5D6472"
+                            <TextBlock Text="&#x203A;" Foreground="{x:Static local:Palette.Muted}" FontSize="15" Margin="0,0,7,0"/>
+                            <TextBlock Grid.Column="1" Text="Search sounds, folders, and tags"
+                                       Foreground="{x:Static local:Palette.Muted}"
                                        TextTrimming="CharacterEllipsis"/>
                         </Grid>
                     </Grid>
@@ -115,20 +112,16 @@
                     <ColumnDefinition Width="*" MinWidth="480"/>
                 </Grid.ColumnDefinitions>
 
-                <!-- Library tree -->
-                <Border Grid.Column="0" Background="{StaticResource PanelBrush}" BorderBrush="#1E222A" BorderThickness="0,0,1,0">
+                <Border Grid.Column="0" Background="{x:Static local:Palette.Canvas}">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="38"/>
                             <RowDefinition Height="*"/>
                             <RowDefinition Height="94"/>
                         </Grid.RowDefinitions>
-                        <Border Grid.Row="0" BorderBrush="#1E222A" BorderThickness="0,0,0,1" Padding="11,0">
+                        <Border Grid.Row="0" Style="{StaticResource StripStyle}" BorderThickness="0,0,0,1" Padding="11,0">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Style="{StaticResource SectionMarkStyle}" Margin="0,0,7,0"/>
-                                <TextBlock Text="LIBRARY" Style="{StaticResource SectionLabelStyle}"/>
-                                <TextBlock Text="&#x2022;" Foreground="#3C4350" FontSize="11" Margin="6,0"/>
-                                <TextBlock Text="DIRECTORY" Style="{StaticResource SectionLabelStyle}" Foreground="#6E7684"/>
+                                <TextBlock Text="Library folders" Style="{StaticResource SectionLabelStyle}"/>
                             </StackPanel>
                         </Border>
                         <TreeView Grid.Row="1" x:Name="DirectoryTree" ItemsSource="{Binding DirectoryRoots}"
@@ -137,22 +130,22 @@
                                   ScrollViewer.VerticalScrollBarVisibility="Auto">
                             <TreeView.Resources>
                                 <HierarchicalDataTemplate DataType="{x:Type local:DirectoryNode}" ItemsSource="{Binding Children}">
-                                    <Grid Height="32" ToolTip="{Binding FullPath}">
+                                    <Grid Height="32" ToolTip="{Binding FullPath}"
+                                          TextElement.Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TreeViewItem}}">
                                         <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="{Binding Prefix}" Foreground="#6E7684" Margin="0,0,7,0" FontSize="11"/>
+                                            <TextBlock Text="{Binding Prefix}" Margin="0,0,7,0" FontSize="11"
+                                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TreeViewItem}}"/>
                                             <TextBlock Text="{Binding DisplayName}" FontSize="13.5" TextTrimming="CharacterEllipsis"
                                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TreeViewItem}}"/>
-                                            <TextBlock Text="{Binding Availability}" Foreground="#6E7684" FontSize="10" Margin="6,0,0,0"/>
+                                            <TextBlock Text="{Binding Availability}" FontSize="10" Margin="6,0,0,0"
+                                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TreeViewItem}}"/>
                                         </StackPanel>
                                     </Grid>
                                 </HierarchicalDataTemplate>
                             </TreeView.Resources>
                         </TreeView>
-                        <!-- Library maintenance is its own inset card, so it
-                             reads as a separate concern from the tree above it
-                             rather than as two more rows of the same list. -->
-                        <Border Grid.Row="2" Margin="7,4,7,7" Padding="7,5" CornerRadius="{StaticResource SurfaceRadius}"
-                                Background="{StaticResource SurfaceGradient}" BorderBrush="#1E222A" BorderThickness="1">
+                        <Border Grid.Row="2" Margin="0" Padding="12,8"
+                                Background="{x:Static local:Palette.Panel}">
                             <Grid>
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto"/>
@@ -175,8 +168,8 @@
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="TEMPORARY FILES" Foreground="#6E7684" FontSize="8.5"/>
-                                        <TextBlock x:Name="TempUsageText" Text="0 B / 20 GB" Foreground="#A7AEBC" FontSize="9.5"/>
+                                        <TextBlock Text="TEMPORARY FILES" Foreground="{x:Static local:Palette.Muted}" FontSize="8.5"/>
+                                        <TextBlock x:Name="TempUsageText" Text="0 B / 20 GB" FontSize="9.5"/>
                                     </StackPanel>
                                     <Button x:Name="ClearTempButton" Grid.Column="1" Content="CLEAR TEMP"
                                             MinHeight="28" Padding="7,4" IsEnabled="False" Click="ClearTemp_Click"/>
@@ -187,7 +180,6 @@
                 </Border>
                 <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Stretch" ResizeDirection="Columns"/>
 
-                <!-- Results and waveform use proportional rows instead of a fixed editor height. -->
                 <Grid Grid.Column="2">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="3*" MinHeight="145"/>
@@ -200,7 +192,7 @@
                             <RowDefinition Height="38"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
-                        <Border Grid.Row="0" Background="{StaticResource PanelGradient}" BorderBrush="#1E222A" BorderThickness="0,0,0,1">
+                        <Border Grid.Row="0" Style="{StaticResource StripStyle}" BorderThickness="0,0,0,1">
                             <Grid Margin="16,0">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="28"/>
@@ -229,15 +221,20 @@
                             <ListBox.ItemContainerStyle>
                                 <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsAvailable}" Value="False">
-                                            <Setter Property="Opacity" Value="0.55"/>
-                                        </DataTrigger>
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding IsAvailable}" Value="False"/>
+                                                <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="False"/>
+                                            </MultiDataTrigger.Conditions>
+                                            <Setter Property="Foreground" Value="{x:Static local:Palette.Muted}"/>
+                                        </MultiDataTrigger>
                                     </Style.Triggers>
                                 </Style>
                             </ListBox.ItemContainerStyle>
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <Grid Height="42" Margin="16,0" ToolTip="{Binding Path}">
+                                    <Grid Height="42" Margin="16,0" ToolTip="{Binding Path}"
+                                          TextElement.Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="28"/>
                                             <ColumnDefinition Width="3*" MinWidth="150"/>
@@ -246,7 +243,7 @@
                                             <ColumnDefinition Width="58"/>
                                         </Grid.ColumnDefinitions>
                                         <Grid Grid.Column="0">
-                                            <TextBlock Text="*" FontSize="12" FontWeight="Bold"
+                                            <TextBlock Text="&#x25CF;" FontSize="12" FontWeight="Bold"
                                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}">
                                                 <TextBlock.Style>
                                                     <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
@@ -257,7 +254,8 @@
                                                     </Style>
                                                 </TextBlock.Style>
                                             </TextBlock>
-                                            <TextBlock Text="!" FontSize="12" FontWeight="Bold" Foreground="#B3BAC8">
+                                            <TextBlock Text="!" FontSize="12" FontWeight="Bold"
+                                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}">
                                                 <TextBlock.Style>
                                                     <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
                                                         <Setter Property="Visibility" Value="Collapsed"/>
@@ -271,17 +269,17 @@
                                         <TextBlock Grid.Column="1" Text="{Binding FileName}" TextTrimming="CharacterEllipsis"
                                                    FontSize="14" FontWeight="SemiBold"
                                                    Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
-                                        <TextBlock Grid.Column="2" Text="{Binding Directory}" TextTrimming="CharacterEllipsis" Margin="12,0"
-                                                   FontSize="11.5" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Opacity="0.72"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding DirectoryLabel}" ToolTip="{Binding Directory}" TextTrimming="CharacterEllipsis" Margin="12,0"
+                                                   FontSize="11.5" Foreground="{x:Static local:Palette.Muted}"/>
                                         <TextBlock Grid.Column="3" Text="{Binding DurationText}" HorizontalAlignment="Right" FontSize="12"
                                                    Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
                                         <TextBlock Grid.Column="4" Text="{Binding ExtensionLabel}" HorizontalAlignment="Right" FontSize="11"
-                                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Opacity="0.72"/>
+                                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
                                     </Grid>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
-                        <TextBlock Grid.Row="1" Text="&#x254C;&#x254C;  NO MATCHING SOUNDS  &#x254C;&#x254C;" FontSize="12.5">
+                        <TextBlock Grid.Row="1" Text="No matching sounds" FontSize="12.5">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource EmptyStateStyle}">
                                     <Setter Property="Visibility" Value="Collapsed"/>
@@ -297,7 +295,7 @@
 
                     <GridSplitter Grid.Row="1" Height="6" HorizontalAlignment="Stretch" ResizeDirection="Rows"/>
 
-                    <Border Grid.Row="2" Background="{StaticResource SurfaceGradient}" BorderBrush="#1E222A" BorderThickness="0,1,0,0">
+                    <Border Grid.Row="2" Background="{x:Static local:Palette.Canvas}">
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="58"/>
@@ -311,13 +309,14 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding SelectedPath}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" FontSize="13.5"/>
-                                    <TextBlock Text="{Binding SelectedMetadataSummary}" Foreground="#8B93A1" FontSize="10.5"
+                                    <TextBlock Text="{Binding SelectedFile.FileName}" ToolTip="{Binding SelectedPath}" TextTrimming="CharacterEllipsis" FontWeight="Bold" FontSize="13.5"/>
+                                    <TextBlock Text="{Binding SelectedMetadataSummary}" Foreground="{x:Static local:Palette.Muted}" FontSize="10.5"
                                                TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding SelectedTechnicalDetails}" Foreground="#98A0AE" FontSize="10.5" HorizontalAlignment="Right"/>
-                                    <TextBlock Text="{Binding WaveformStatus}" Foreground="#6E7684" FontSize="9.5" Margin="0,3,0,0" HorizontalAlignment="Right"/>
+                                    <TextBlock Text="{Binding SelectedTechnicalDetails}" FontSize="10.5" HorizontalAlignment="Right"/>
+                                    <TextBlock Text="{Binding WaveformStatus}" Foreground="{x:Static local:Palette.Muted}" FontSize="9.5"
+                                               Margin="0,3,0,0" HorizontalAlignment="Right"/>
                                 </StackPanel>
                             </Grid>
                             <Grid Grid.Row="1" Margin="12,0">
@@ -326,7 +325,7 @@
                                                        SelectionEnd="{Binding SelectionEnd}" PlaybackPosition="{Binding PlaybackPosition}"
                                                        SelectionChanged="WaveformView_SelectionChanged"
                                                        ExternalDragRequested="WaveformView_ExternalDragRequested"/>
-                                <TextBlock Text="&#x254C;&#x254C;  SELECT A SOUND TO PREVIEW  &#x254C;&#x254C;" FontSize="11" Foreground="#525966">
+                                <TextBlock Text="Select a sound to preview" FontSize="11">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock" BasedOn="{StaticResource EmptyStateStyle}">
                                             <Setter Property="Visibility" Value="Collapsed"/>
@@ -343,47 +342,44 @@
                                     <ColumnDefinition Width="*" MinWidth="190"/>
                                     <ColumnDefinition Width="102"/>
                                 </Grid.ColumnDefinitions>
-                                <Button Grid.Column="0" Content="{Binding PlayLabel}" IsEnabled="{Binding HasSelectedFile}"
+                                <Button Grid.Column="0" Background="{x:Static local:Palette.Selected}" Content="{Binding PlayLabel}" IsEnabled="{Binding HasSelectedFile}"
                                         Click="Play_Click"/>
-                                <!-- In / out / length are one readout rather than
-                                     three loose labels, so the transport reads as
-                                     a single instrument. -->
-                                <Border Grid.Column="1" Margin="12,0" CornerRadius="{StaticResource ControlRadius}"
-                                        Background="#0B0D12" BorderBrush="#1E222A" BorderThickness="1">
+                                <Border Grid.Column="1" Margin="12,0" Background="{x:Static local:Palette.Canvas}"
+                                        BorderBrush="{x:Static local:Palette.Rule}" BorderThickness="1">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="1"/>
                                             <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="1"/>
                                             <ColumnDefinition Width="*"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Grid.Column="0" Orientation="Horizontal" HorizontalAlignment="Center">
-                                            <TextBlock Text="IN " Foreground="#6E7684" FontSize="10"/>
+                                            <TextBlock Text="In" Margin="0,0,5,0" Foreground="{x:Static local:Palette.Muted}" FontSize="10"/>
                                             <TextBlock Text="{Binding SelectionStartText}" FontSize="11.5"/>
                                         </StackPanel>
-                                        <TextBlock Grid.Column="1" Text="&#x2502;" Foreground="#262B34" FontSize="11"/>
+                                        <Border Grid.Column="1" Background="{x:Static local:Palette.Rule}" Margin="0,7"/>
                                         <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Center">
-                                            <TextBlock Text="OUT " Foreground="#6E7684" FontSize="10"/>
+                                            <TextBlock Text="Out" Margin="0,0,5,0" Foreground="{x:Static local:Palette.Muted}" FontSize="10"/>
                                             <TextBlock Text="{Binding SelectionEndText}" FontSize="11.5"/>
                                         </StackPanel>
-                                        <TextBlock Grid.Column="3" Text="&#x2502;" Foreground="#262B34" FontSize="11"/>
+                                        <Border Grid.Column="3" Background="{x:Static local:Palette.Rule}" Margin="0,7"/>
                                         <StackPanel Grid.Column="4" Orientation="Horizontal" HorizontalAlignment="Center">
-                                            <TextBlock Text="LEN " Foreground="#6E7684" FontSize="10"/>
-                                            <TextBlock Text="{Binding SelectionDurationText}" FontWeight="SemiBold" FontSize="11.5"/>
+                                            <TextBlock Text="Length" Margin="0,0,5,0" Foreground="{x:Static local:Palette.Muted}" FontSize="10"/>
+                                            <TextBlock Text="{Binding SelectionDurationText}" FontWeight="Bold" FontSize="11.5"/>
                                         </StackPanel>
                                     </Grid>
                                 </Border>
                                 <Button Grid.Column="2" Content="CLEAR / ESC" IsEnabled="{Binding HasSelection}" Click="ClearSelection_Click" Padding="7,5"/>
                             </Grid>
-                            <Border Grid.Row="3" Background="{StaticResource PanelGradient}" BorderBrush="#1E222A" BorderThickness="0,1,0,0">
+                            <Border Grid.Row="3" Style="{StaticResource StripStyle}" BorderThickness="0,1,0,0">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="*" MinWidth="130"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="TAGS" Foreground="#6E7684" FontSize="10" Margin="12,0,4,0"/>
+                                    <TextBlock Grid.Column="0" Text="TAGS" Style="{StaticResource ColumnLabelStyle}" Margin="12,0,4,0"/>
                                     <TextBox Grid.Column="1" Text="{Binding TagsText, UpdateSourceTrigger=PropertyChanged}"
                                              Margin="5" Padding="8,3" MinHeight="30" IsEnabled="{Binding HasSelectedFile}"
                                              LostFocus="Tags_LostFocus" ToolTip="User tags; searchable after focus leaves this field"/>
@@ -395,8 +391,7 @@
                     </Border>
                 </Grid>
 
-                <!-- First-run state -->
-                <Grid Grid.ColumnSpan="3" Background="#08090C" Panel.ZIndex="10">
+                <Grid Grid.ColumnSpan="3" Background="{x:Static local:Palette.Canvas}" Panel.ZIndex="10">
                     <Grid.Style>
                         <Style TargetType="Grid">
                             <Setter Property="Visibility" Value="Collapsed"/>
@@ -412,26 +407,25 @@
                         </Style>
                     </Grid.Style>
                     <Border MaxWidth="460" Margin="35" HorizontalAlignment="Center" VerticalAlignment="Center"
-                            CornerRadius="{StaticResource OverlayRadius}" Padding="30,26"
-                            Background="{StaticResource PanelGradient}" BorderBrush="#242933" BorderThickness="1">
+                            Padding="30,26" Background="{x:Static local:Palette.Canvas}"
+                            BorderBrush="{x:Static local:Palette.Rule}" BorderThickness="1">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,14">
-                                <Border Width="3" Height="10" CornerRadius="1.5" Background="#8A93A3" Margin="0,0,3,0"/>
-                                <Border Width="3" Height="17" CornerRadius="1.5" Background="#C3CAD8" Margin="0,0,3,0"/>
-                                <Border Width="3" Height="26" CornerRadius="1.5" Background="#F2F5FA"/>
-                                <Border Width="3" Height="17" CornerRadius="1.5" Background="#C3CAD8" Margin="3,0,0,0"/>
-                                <Border Width="3" Height="10" CornerRadius="1.5" Background="#8A93A3" Margin="3,0,0,0"/>
+                                <Border Width="3" Height="10" Background="{x:Static local:Palette.Accent}" Margin="0,0,3,0"/>
+                                <Border Width="3" Height="17" Background="{x:Static local:Palette.Accent}" Margin="0,0,3,0"/>
+                                <Border Width="3" Height="26" Background="{x:Static local:Palette.Accent}"/>
+                                <Border Width="3" Height="17" Background="{x:Static local:Palette.Accent}" Margin="3,0,0,0"/>
+                                <Border Width="3" Height="10" Background="{x:Static local:Palette.Accent}" Margin="3,0,0,0"/>
                             </StackPanel>
                             <TextBlock Text="NO LOCAL LIBRARY" FontSize="21" FontWeight="Bold" HorizontalAlignment="Center"/>
                             <TextBlock Text="Add a drive or folder. SPLITSFX keeps its index and waveform cache local; source audio stays untouched."
-                                       Foreground="#8B93A1" TextWrapping="Wrap" TextAlignment="Center" Margin="0,12,0,22" LineHeight="20"/>
+                                       TextWrapping="Wrap" TextAlignment="Center" Margin="0,12,0,22" LineHeight="20"/>
                             <Button Content="ADD LIBRARY" Click="AddLibrary_Click" Padding="20,9" MinWidth="150" HorizontalAlignment="Center"/>
                         </StackPanel>
                     </Border>
                 </Grid>
 
-                <!-- Startup/import gate -->
-                <Grid Grid.ColumnSpan="3" Background="#08090C" Panel.ZIndex="20">
+                <Grid Grid.ColumnSpan="3" Background="{x:Static local:Palette.Canvas}" Panel.ZIndex="20">
                     <Grid.Style>
                         <Style TargetType="Grid">
                             <Setter Property="Visibility" Value="Collapsed"/>
@@ -441,13 +435,11 @@
                         </Style>
                     </Grid.Style>
                     <Border MaxWidth="580" Margin="40" HorizontalAlignment="Stretch" VerticalAlignment="Center"
-                            CornerRadius="{StaticResource OverlayRadius}" Padding="28,24"
-                            Background="{StaticResource PanelGradient}" BorderBrush="#242933" BorderThickness="1">
+                            Padding="28,24" Background="{x:Static local:Palette.Canvas}"
+                            BorderBrush="{x:Static local:Palette.Rule}" BorderThickness="1">
                         <StackPanel>
                             <TextBlock Text="{Binding BusyTitle}" FontSize="21" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center"/>
-                            <TextBlock Text="{Binding LoadingPhase}" Foreground="#A7AEBC" FontSize="12" HorizontalAlignment="Center" Margin="0,10,0,14"/>
-                            <!-- Discovery has no honest percentage, so the bar
-                                 pulses instead of disappearing. -->
+                            <TextBlock Text="{Binding LoadingPhase}" FontSize="12" HorizontalAlignment="Center" Margin="0,10,0,14"/>
                             <ProgressBar Value="{Binding LoadingPercent, Mode=OneWay}"
                                          IsIndeterminate="{Binding LoadingIsIndeterminate}"/>
                             <Grid Margin="0,10,0,0">
@@ -455,10 +447,11 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="{Binding LoadingCountText}" FontSize="12" FontWeight="SemiBold"/>
-                                <TextBlock Grid.Column="1" Text="LOCAL INDEX &#x203A; SOURCE AUDIO UNTOUCHED" Foreground="#535A68" FontSize="9"/>
+                                <TextBlock Text="{Binding LoadingCountText}" FontSize="12" FontWeight="Bold"/>
+                                <TextBlock Grid.Column="1" Text="LOCAL INDEX &#x203A; SOURCE AUDIO UNTOUCHED"
+                                           Foreground="{x:Static local:Palette.Muted}" FontSize="9"/>
                             </Grid>
-                            <TextBlock Text="{Binding LoadingCurrentPath}" Foreground="#6E7684" FontSize="10"
+                            <TextBlock Text="{Binding LoadingCurrentPath}" Foreground="{x:Static local:Palette.Muted}" FontSize="10"
                                        TextTrimming="CharacterEllipsis" Margin="0,8,0,0"/>
                             <Button Content="RESET LIBRARY" Margin="0,22,0,0" Padding="13,6"
                                     IsEnabled="{Binding HasRoots}" HorizontalAlignment="Center"
@@ -469,14 +462,14 @@
                 </Grid>
             </Grid>
 
-            <Border Grid.Row="3" Background="{StaticResource PanelGradient}" BorderBrush="#1E222A" BorderThickness="0,1,0,0" Padding="12,0">
+            <Border Grid.Row="3" Style="{StaticResource StripStyle}" BorderThickness="0,1,0,0" Padding="12,0">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" MinWidth="100"/>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="{Binding StatusText}" Foreground="#98A0AE" FontSize="10" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding StatusText}" FontSize="10" TextTrimming="CharacterEllipsis"/>
                     <Border Grid.Column="1" Margin="12,0,0,0">
                         <Border.Style>
                             <Style TargetType="Border">
@@ -489,39 +482,22 @@
                             </Style>
                         </Border.Style>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding LoadingCountText}" Foreground="#98A0AE" FontSize="9.5"/>
-                            <ProgressBar Value="{Binding LoadingPercent, Mode=OneWay}" Width="120" Margin="9,0,0,0"
+                            <TextBlock Text="{Binding LoadingCountText}" FontSize="9.5"/>
+                            <ProgressBar Value="{Binding LoadingPercent, Mode=OneWay}" Width="120" Height="10" Margin="9,0,0,0"
                                          IsIndeterminate="{Binding LoadingIsIndeterminate}"/>
                         </StackPanel>
                     </Border>
-                    <TextBlock Grid.Column="2" Text="FIND &#x203A; PREVIEW &#x203A; SELECT &#x203A; DRAG &#x203A; DROP &#x203A; FORGET"
-                               Foreground="#535A68" FontSize="9" Margin="14,0,0,0">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsScanning}" Value="True">
-                                        <Setter Property="Visibility" Value="Collapsed"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
                 </Grid>
             </Border>
 
-            <!-- Light entering from the top of the window. Painted over the
-                 panels rather than behind them, because every panel is opaque
-                 and would otherwise hide it entirely. -->
-            <Border Grid.RowSpan="4" Panel.ZIndex="50" IsHitTestVisible="False"
-                    Background="{StaticResource AmbientGlowBrush}"/>
-
-            <Grid x:Name="ConfirmationLayer" Grid.RowSpan="4" Background="#C4060709" Panel.ZIndex="100" Visibility="Collapsed">
-                <Border MaxWidth="480" Margin="30" Background="{StaticResource PanelGradient}" BorderBrush="#454C5A" BorderThickness="1"
-                        CornerRadius="{StaticResource OverlayRadius}"
+            <Grid x:Name="ConfirmationLayer" Grid.RowSpan="4" Background="#A0101316"
+                  Panel.ZIndex="100" Visibility="Collapsed">
+                <Border MaxWidth="480" Margin="30" Background="{x:Static local:Palette.Canvas}"
+                        BorderBrush="{x:Static local:Palette.Rule}" BorderThickness="1"
                         HorizontalAlignment="Center" VerticalAlignment="Center" Padding="26">
                     <StackPanel>
                         <TextBlock x:Name="ConfirmationTitle" Text="CONFIRM" FontSize="18" FontWeight="Bold"/>
-                        <TextBlock x:Name="ConfirmationMessage" TextWrapping="Wrap" Foreground="#A7AEBC"
+                        <TextBlock x:Name="ConfirmationMessage" TextWrapping="Wrap"
                                    LineHeight="20" Margin="0,12,0,22"/>
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                             <Button x:Name="ConfirmationCancelButton" Content="CANCEL" MinWidth="90" Margin="0,0,8,0" Click="ConfirmationCancel_Click"/>

@@ -15,7 +15,7 @@ namespace SplitSfx.App;
 public static class SmoothScroll
 {
     private const double NotchDistance = 132;
-    private static readonly Duration GlideDuration = new(TimeSpan.FromMilliseconds(280));
+    private static readonly Duration GlideDuration = new(TimeSpan.FromMilliseconds(145));
 
     public static readonly DependencyProperty EnabledProperty = DependencyProperty.RegisterAttached(
         "Enabled", typeof(bool), typeof(SmoothScroll), new PropertyMetadata(false, OnEnabledChanged));
@@ -64,16 +64,21 @@ public static class SmoothScroll
         if (viewer.ScrollableHeight <= 0 || args.Delta == 0)
             return;
 
-        var origin = (bool)viewer.GetValue(IsGlidingProperty)
-            ? (double)viewer.GetValue(PendingOffsetProperty)
-            : viewer.VerticalOffset;
+        var pending = (double)viewer.GetValue(PendingOffsetProperty);
+        var continuing = (bool)viewer.GetValue(IsGlidingProperty)
+            && Math.Sign(pending - viewer.VerticalOffset) == -Math.Sign(args.Delta);
+        var origin = continuing ? pending : viewer.VerticalOffset;
         var target = Math.Clamp(
-            origin - args.Delta / Mouse.MouseWheelDeltaForOneLine * NotchDistance,
+            origin - args.Delta * NotchDistance / Mouse.MouseWheelDeltaForOneLine,
             0,
             viewer.ScrollableHeight);
         args.Handled = true;
         if (Math.Abs(target - viewer.VerticalOffset) < 0.5)
+        {
+            CancelGlide(viewer);
+            viewer.ScrollToVerticalOffset(target);
             return;
+        }
 
         viewer.SetValue(PendingOffsetProperty, target);
         viewer.SetValue(IsGlidingProperty, true);
@@ -94,6 +99,11 @@ public static class SmoothScroll
     {
         if (ResolveViewer((DependencyObject)sender) is not { } viewer)
             return;
+        CancelGlide(viewer);
+    }
+
+    private static void CancelGlide(ScrollViewer viewer)
+    {
         viewer.SetValue(IsGlidingProperty, false);
         viewer.BeginAnimation(GlideOffsetProperty, null);
     }

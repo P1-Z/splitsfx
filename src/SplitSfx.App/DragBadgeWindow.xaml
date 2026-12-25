@@ -1,14 +1,20 @@
 <Window x:Class="SplitSfx.App.DragBadgeWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:SplitSfx.App"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ShowInTaskbar="False" ShowActivated="False" Topmost="True" SizeToContent="WidthAndHeight"
+        UseLayoutRounding="True" SnapsToDevicePixels="True"
+
+        TextOptions.TextFormattingMode="Display" TextOptions.TextRenderingMode="Grayscale"
         IsHitTestVisible="False">
-    <Border Background="#F0F2F5" BorderBrush="#0B0D12" BorderThickness="1" CornerRadius="7" Padding="9,5">
+    <Border Background="{x:Static local:Palette.Accent}" BorderBrush="{x:Static local:Palette.Canvas}"
+            BorderThickness="2" Padding="9,5">
         <StackPanel Orientation="Horizontal">
-            <TextBlock Text="&#x203A;" Foreground="#5D6472" FontFamily="Cascadia Mono, Consolas"
-                       FontSize="12" Margin="0,0,6,0"/>
-            <TextBlock x:Name="BadgeText" Foreground="#08090C" FontFamily="Cascadia Mono, Consolas" FontSize="11" FontWeight="SemiBold"/>
+            <TextBlock Text="&#x203A;" Foreground="{x:Static local:Palette.Canvas}"
+                       FontFamily="Segoe UI" FontSize="12" Margin="0,0,6,0"/>
+            <TextBlock x:Name="BadgeText" Foreground="{x:Static local:Palette.Canvas}"
+                       FontFamily="Segoe UI" FontSize="11" FontWeight="Bold"/>
         </StackPanel>
     </Border>
 </Window>

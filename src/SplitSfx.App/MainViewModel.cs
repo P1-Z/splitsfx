@@ -43,6 +43,9 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     private bool _startupValidationRunning;
     private Task _startupIndexingTask = Task.CompletedTask;
     private int _refreshQueued;
+    private long _searchVersion;
+    private long _directoryVersion;
+    private LibraryStats? _libraryStats;
     private long _playbackRequestId;
     private bool _disposed;
     private bool _directoryRefreshInProgress;
@@ -220,9 +223,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         // Start it alongside SQLite/UI hydration, then keep its clock alive so
         // the first click does not pay the driver startup penalty.
         var audioWarmup = WarmAudioEngineAsync();
-        await _database.InitializeAsync().ConfigureAwait(true);
-        var roots = await _database.GetRootsAsync().ConfigureAwait(true);
-        HasRoots = roots.Count > 0;
+        await Task.Run(() => _database.InitializeAsync());
         await RefreshRootsAsync().ConfigureAwait(true);
         await SearchNowAsync().ConfigureAwait(true);
         if (!audioWarmup.IsCompleted)
@@ -591,18 +592,34 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         {
             if (delay > TimeSpan.Zero)
                 await Task.Delay(delay, cancellationToken).ConfigureAwait(true);
-            await SearchNowAsync(cancellationToken).ConfigureAwait(true);
+            await SearchNowAsync(cancellationToken, refreshStats: false).ConfigureAwait(true);
         }
         catch (OperationCanceledException)
         {
         }
     }
 
-    private async Task SearchNowAsync(CancellationToken cancellationToken = default)
+    private async Task SearchNowAsync(CancellationToken cancellationToken = default, bool refreshStats = true)
     {
+        if (refreshStats)
+            _libraryStats = null;
+        var cachedStats = _libraryStats;
+        var version = ++_searchVersion;
+        var query = SearchText;
+        var directory = SelectedDirectory?.FullPath;
+        // Microsoft.Data.Sqlite runs reads synchronously, including its async APIs.
+        var (results, stats) = await Task.Run(async () =>
+        {
+            var matches = await _database.SearchAsync(query, directory, limit: 5000, cancellationToken: cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            var counts = cachedStats ?? await _database.GetStatsAsync(cancellationToken);
+            return (matches, counts);
+        }, cancellationToken);
+        if (_disposed || cancellationToken.IsCancellationRequested || version != _searchVersion
+            || query != SearchText || directory != SelectedDirectory?.FullPath)
+            return;
+        _libraryStats = stats;
         var selectedId = SelectedFile?.Id;
-        var results = await _database.SearchAsync(
-            SearchText, SelectedDirectory?.FullPath, limit: 5000, cancellationToken: cancellationToken).ConfigureAwait(true);
         AudioFileRecord? restoredSelection = selectedId is null
             ? null
             : results.FirstOrDefault(result => result.Id == selectedId);
@@ -622,29 +639,33 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         }
         if (selectedId is not null && restoredSelection is null)
             SelectedFile = null;
-        var stats = await _database.GetStatsAsync(cancellationToken).ConfigureAwait(true);
         StatusText = $"{results.Count:N0} SHOWN  {stats.AvailableFiles:N0} AVAILABLE  {stats.MissingFiles:N0} OFFLINE  {stats.ErrorFiles:N0} ERRORS";
     }
 
     private async Task RefreshRootsAsync(CancellationToken cancellationToken = default)
     {
-        var roots = await _database.GetRootsAsync(cancellationToken).ConfigureAwait(true);
-        var nodes = new List<DirectoryNode>();
-        foreach (var root in roots)
+        var version = ++_directoryVersion;
+        var nodes = await Task.Run(async () =>
         {
-            var rootNode = new DirectoryNode
+            var roots = await _database.GetRootsAsync(cancellationToken);
+            var tree = new List<DirectoryNode>(roots.Count);
+            foreach (var root in roots)
             {
-                DisplayName = root.Path,
-                FullPath = root.Path,
-                RootId = root.Id,
-                Root = root
-            };
-            var directories = await _database.GetDirectoriesAsync(root.Id, cancellationToken).ConfigureAwait(true);
-            // A large library has tens of thousands of folders; assembling that
-            // tree belongs on a worker, never on the UI thread.
-            await Task.Run(() => BuildDirectoryTree(rootNode, directories), cancellationToken).ConfigureAwait(true);
-            nodes.Add(rootNode);
-        }
+                var rootNode = new DirectoryNode
+                {
+                    DisplayName = new DirectoryInfo(root.Path).Name,
+                    FullPath = root.Path,
+                    RootId = root.Id,
+                    Root = root
+                };
+                var directories = await _database.GetDirectoriesAsync(root.Id, cancellationToken);
+                BuildDirectoryTree(rootNode, directories);
+                tree.Add(rootNode);
+            }
+            return tree;
+        }, cancellationToken);
+        if (_disposed || version != _directoryVersion)
+            return;
         if (!DirectoryTreesEquivalent(DirectoryRoots, nodes))
         {
             var selectedPath = _selectedDirectory?.FullPath;
@@ -757,6 +778,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
     private void BeginBusy(string title, string phase)
     {
+        ++_searchVersion;
+        ++_directoryVersion;
         _indexProgress.Clear();
         BusyTitle = title;
         LoadingPhase = phase;

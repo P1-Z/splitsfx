@@ -20,31 +20,19 @@ public sealed class WaveformControl : FrameworkElement
         new FrameworkPropertyMetadata(0d, FrameworkPropertyMetadataOptions.AffectsRender));
     public static readonly DependencyProperty PlaybackPositionProperty = DependencyProperty.Register(
         nameof(PlaybackPosition), typeof(double), typeof(WaveformControl),
-        new FrameworkPropertyMetadata(double.NaN, FrameworkPropertyMetadataOptions.AffectsRender));
+        new FrameworkPropertyMetadata(double.NaN, (owner, _) => ((WaveformControl)owner).PositionPlayhead()));
 
-    private static readonly Brush SurfaceBrush = Frozen(new LinearGradientBrush(
-        Color.FromRgb(15, 18, 24), Color.FromRgb(10, 12, 16), 90));
-    private static readonly Brush GridTextBrush = Frozen(new SolidColorBrush(Color.FromRgb(110, 118, 132)));
-    private static readonly Brush HandleBrush = Frozen(new SolidColorBrush(Color.FromRgb(242, 245, 250)));
-    private static readonly Brush SelectionFillBrush = Frozen(new SolidColorBrush(Color.FromArgb(46, 205, 220, 255)));
-    private static readonly Brush OutsideSelectionBrush = Frozen(new SolidColorBrush(Color.FromArgb(150, 5, 6, 9)));
-    private static readonly Pen GridPen = Frozen(new Pen(new SolidColorBrush(Color.FromRgb(26, 29, 36)), 1));
-    private static readonly Pen MidlinePen = Frozen(new Pen(new SolidColorBrush(Color.FromRgb(38, 43, 52)), 1));
-    private static readonly Pen FramePen = Frozen(new Pen(new SolidColorBrush(Color.FromRgb(38, 43, 52)), 1));
-    private static readonly Pen PlayheadPen = Frozen(new Pen(new SolidColorBrush(Color.FromRgb(242, 245, 250)), 1.5));
-    private static readonly Pen PlayheadGlowPen = Frozen(new Pen(new SolidColorBrush(Color.FromArgb(54, 169, 190, 255)), 5));
-    // Stroking the wave body with a wide translucent pen before filling it
-    // puts light around the peaks. It costs nothing per frame because the wave
-    // lives in the cached layer.
-    private static readonly Pen WaveGlowPen = Frozen(new Pen(new SolidColorBrush(Color.FromArgb(40, 169, 190, 255)), 7)
-    {
-        LineJoin = PenLineJoin.Round,
-    });
-    private static readonly Typeface GridTypeface = new("Cascadia Mono");
+    private static readonly Pen MidlinePen = Frozen(new Pen(Palette.Rule, 1));
+    private static readonly Pen FramePen = Frozen(new Pen(Palette.Rule, 1));
+    private static readonly Pen PlayheadPen = Frozen(new Pen(Palette.Text, 1));
+    private static readonly Pen PlayheadOutline = Frozen(new Pen(Palette.Field, 3));
+    private static readonly Geometry PlayheadTip = Frozen(Geometry.Parse("M -4,0 L 4,0 0,6 Z"));
+    private static readonly Typeface GridTypeface = new("Segoe UI");
+    private readonly TranslateTransform _playheadOffset = new();
+    private readonly DrawingGroup _playhead = new();
 
     private readonly Stopwatch _pressTimer = new();
     private readonly DrawingGroup _waveLayer = new();
-    private RectangleGeometry _clip = new(new Rect(0, 0, 1, 1), SurfaceRadius, SurfaceRadius);
     private WaveformData? _renderedWaveform;
     private double _renderedWidth;
     private double _renderedHeight;
@@ -58,6 +46,7 @@ public sealed class WaveformControl : FrameworkElement
         Cursor = Cursors.Cross;
         ClipToBounds = true;
         SnapsToDevicePixels = true;
+        _playhead.Transform = _playheadOffset;
     }
 
     private static T Frozen<T>(T freezable) where T : Freezable
@@ -80,34 +69,18 @@ public sealed class WaveformControl : FrameworkElement
         if (ActualWidth <= 1 || ActualHeight <= 1)
             return;
 
-        // The editor is a curved surface like every other panel, so its
-        // contents are clipped to that shape instead of squaring off at the
-        // corners while the frame around them curves.
         var bounds = new Rect(0, 0, ActualWidth, ActualHeight);
-        EnsureClip(bounds);
-        drawingContext.PushClip(_clip);
-        drawingContext.DrawRectangle(SurfaceBrush, null, bounds);
+        drawingContext.DrawRectangle(Palette.Field, null, bounds);
         // The peaks and the grid only change with the source or the size, so
         // they are drawn once and replayed. Playback then costs one line and
         // two rectangles per frame instead of a full re-scan of every peak.
         EnsureStaticLayer();
         drawingContext.DrawDrawing(_waveLayer);
         DrawSelection(drawingContext);
-        DrawPlaybackHead(drawingContext);
-        drawingContext.Pop();
-        drawingContext.DrawRoundedRectangle(null, FramePen,
-            new Rect(0.5, 0.5, ActualWidth - 1, ActualHeight - 1), SurfaceRadius, SurfaceRadius);
-    }
-
-    // Rebuilt only when the control resizes; a fresh geometry per frame would
-    // allocate on every playhead tick.
-    private void EnsureClip(Rect bounds)
-    {
-        if (_clip.Rect == bounds)
-            return;
-        var clip = new RectangleGeometry(bounds, SurfaceRadius, SurfaceRadius);
-        clip.Freeze();
-        _clip = clip;
+        PositionPlayhead();
+        drawingContext.DrawDrawing(_playhead);
+        drawingContext.DrawRectangle(null, FramePen,
+            new Rect(0.5, 0.5, ActualWidth - 1, ActualHeight - 1));
     }
 
     private void EnsureStaticLayer()
@@ -121,6 +94,13 @@ public sealed class WaveformControl : FrameworkElement
 
         _renderedWaveform = Waveform;
         _renderedWidth = ActualWidth;
+        if (_renderedHeight != ActualHeight)
+        {
+            using var head = _playhead.Open();
+            head.DrawLine(PlayheadOutline, new Point(0, 0), new Point(0, ActualHeight));
+            head.DrawLine(PlayheadPen, new Point(0, 0), new Point(0, ActualHeight));
+            head.DrawGeometry(Palette.Text, null, PlayheadTip);
+        }
         _renderedHeight = ActualHeight;
         using var context = _waveLayer.Open();
         DrawTimeGrid(context);
@@ -133,7 +113,6 @@ public sealed class WaveformControl : FrameworkElement
     private double WaveCenter => TopPadding + (ActualHeight - TopPadding) / 2;
 
     private const double TopPadding = 20;
-    private const double SurfaceRadius = 8;
 
     private void DrawTimeGrid(DrawingContext drawingContext)
     {
@@ -149,9 +128,8 @@ public sealed class WaveformControl : FrameworkElement
         for (var time = 0d; time <= duration; time += step)
         {
             var x = TimeToX(time);
-            drawingContext.DrawLine(GridPen, new Point(Math.Round(x) + 0.5, 0), new Point(Math.Round(x) + 0.5, ActualHeight));
             var text = new FormattedText(FormatTick(time), CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-                GridTypeface, 9, GridTextBrush, dpi);
+                GridTypeface, 10, Palette.Muted, dpi);
             drawingContext.DrawText(text, new Point(Math.Min(x + 4, Math.Max(0, ActualWidth - text.Width - 3)), 5));
         }
     }
@@ -192,18 +170,7 @@ public sealed class WaveformControl : FrameworkElement
                 context.LineTo(lower[index], true, false);
         }
         geometry.Freeze();
-
-        var body = new LinearGradientBrush(
-            Color.FromRgb(255, 255, 255),
-            Color.FromRgb(148, 156, 172),
-            new Point(0, center - amplitude),
-            new Point(0, center + amplitude))
-        {
-            MappingMode = BrushMappingMode.Absolute
-        };
-        body.Freeze();
-        drawingContext.DrawGeometry(null, WaveGlowPen, geometry);
-        drawingContext.DrawGeometry(body, null, geometry);
+        drawingContext.DrawGeometry(Palette.Wave, null, geometry);
     }
 
     private void DrawSelection(DrawingContext drawingContext)
@@ -212,42 +179,32 @@ public sealed class WaveformControl : FrameworkElement
             return;
         var left = TimeToX(SelectionStart);
         var right = TimeToX(SelectionEnd);
-        // Everything outside the range is pushed back so the selected audio is
-        // what the eye lands on.
         if (left > 0)
-            drawingContext.DrawRectangle(OutsideSelectionBrush, null, new Rect(0, 0, left, ActualHeight));
+            drawingContext.DrawRectangle(Palette.RangeShade, null, new Rect(0, 0, left, ActualHeight));
         if (right < ActualWidth)
-            drawingContext.DrawRectangle(OutsideSelectionBrush, null, new Rect(right, 0, ActualWidth - right, ActualHeight));
-        drawingContext.DrawRectangle(SelectionFillBrush, null, new Rect(left, 0, Math.Max(1, right - left), ActualHeight));
+            drawingContext.DrawRectangle(Palette.RangeShade, null, new Rect(right, 0, ActualWidth - right, ActualHeight));
         DrawSelectionEdge(drawingContext, left);
         DrawSelectionEdge(drawingContext, right);
     }
 
     private void DrawSelectionEdge(DrawingContext drawingContext, double x)
     {
-        drawingContext.DrawRectangle(HandleBrush, null, new Rect(x - 1, 0, 2, ActualHeight));
+        // Same trick as the playhead: cut the ground out first so the handle
+        // survives crossing the wave body.
+        var edge = Math.Round(x);
+        drawingContext.DrawRectangle(Palette.Field, null, new Rect(edge - 3, 0, 6, ActualHeight));
+        drawingContext.DrawRectangle(Palette.Accent, null, new Rect(edge - 1, 0, 2, ActualHeight));
         var gripHeight = Math.Min(26, Math.Max(10, ActualHeight * 0.22));
-        var top = (ActualHeight - gripHeight) / 2;
-        drawingContext.DrawRoundedRectangle(
-            HandleBrush, null, new Rect(x - 2.5, top, 5, gripHeight), 2.5, 2.5);
+        var top = Math.Round((ActualHeight - gripHeight) / 2);
+        drawingContext.DrawRectangle(Palette.Accent, null, new Rect(edge - 3, top, 6, gripHeight));
     }
 
-    private void DrawPlaybackHead(DrawingContext drawingContext)
+    private void PositionPlayhead()
     {
-        if (!double.IsFinite(PlaybackPosition) || Waveform is null)
-            return;
-        var x = TimeToX(PlaybackPosition);
-        drawingContext.DrawLine(PlayheadGlowPen, new Point(x, 0), new Point(x, ActualHeight));
-        drawingContext.DrawLine(PlayheadPen, new Point(x, 0), new Point(x, ActualHeight));
-        var geometry = new StreamGeometry();
-        using (var context = geometry.Open())
-        {
-            context.BeginFigure(new Point(x - 5, 0), true, true);
-            context.LineTo(new Point(x + 5, 0), true, false);
-            context.LineTo(new Point(x, 7), true, false);
-        }
-        geometry.Freeze();
-        drawingContext.DrawGeometry(HandleBrush, null, geometry);
+        var visible = double.IsFinite(PlaybackPosition) && Waveform is not null;
+        _playhead.Opacity = visible ? 1 : 0;
+        if (visible)
+            _playheadOffset.X = Math.Round(TimeToX(PlaybackPosition)) + 0.5;
     }
 
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs args)

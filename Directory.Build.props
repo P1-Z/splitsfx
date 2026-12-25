@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <Deterministic>true</Deterministic>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Authors>P1-Z</Authors>
     <Product>P1Z.SPLITSFX</Product>
     <Copyright>Copyright (c) 2026 P1-Z</Copyright>
